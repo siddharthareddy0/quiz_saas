@@ -14,7 +14,7 @@ export default function AppNavbar() {
 
   const handleLogout = () => {
     logout();
-    navigate('/', { replace: true });
+    navigate('/auth', { replace: true });
   };
 
   if (isInExam) return null;
@@ -31,7 +31,7 @@ export default function AppNavbar() {
             <div className="leading-tight">
               <div
                 className="font-heading text-lg font-bold text-navy-900 cursor-pointer"
-                onClick={() => navigate('/app')}
+                onClick={() => navigate('/')}
               >
                 Quiz Hosting
               </div>

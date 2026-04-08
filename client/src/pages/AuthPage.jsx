@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -35,7 +35,21 @@ function GoogleIcon({ className }) {
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { setSession, isAuthed, loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    const token = searchParams.get('token');
+    const email = searchParams.get('email');
+    const name = searchParams.get('name');
+    const id = searchParams.get('id');
+
+    if (!token) return;
+
+    setSession(token, { id, name: name || '', email });
+    setSearchParams({});
+    navigate('/app', { replace: true });
+  }, [navigate, searchParams, setSearchParams, setSession]);
 
   useEffect(() => {
     if (!authLoading && isAuthed) {
@@ -140,6 +154,10 @@ export default function AuthPage() {
               {/* Google Sign In Button */}
               <button
                 type="button"
+                onClick={() => {
+                  const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:5000';
+                  window.location.href = `${apiBase}/api/auth/google`;
+                }}
                 className="w-full flex items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50"
               >
                 <GoogleIcon className="h-4 w-4" />
@@ -218,7 +236,13 @@ export default function AuthPage() {
                       />
                       <span className="text-gray-600">Remember me</span>
                     </label>
-                    <button type="button" className="text-primary-light hover:underline">Forgot password?</button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/forgot-password')}
+                      className="text-primary-light hover:underline"
+                    >
+                      Forgot password?
+                    </button>
                   </div>
                 )}
 

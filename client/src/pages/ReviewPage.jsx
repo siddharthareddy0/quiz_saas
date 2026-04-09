@@ -25,7 +25,7 @@ function TabButton({ active, onClick, icon: Icon, label }) {
 }
 
 // Leaderboard Item Component
-function LeaderboardItem({ rank, name, score, maxScore, isCurrentUser }) {
+function LeaderboardItem({ rank, name, score, maxScore, isCurrentUser, userId }) {
   const getRankIcon = () => {
     if (rank === 1) return <Medal className="w-5 h-5 text-amber-500" />;
     if (rank === 2) return <Medal className="w-5 h-5 text-gray-400" />;
@@ -68,15 +68,14 @@ export default function ReviewPage() {
     queryFn: () => attemptsApi.review(token, testId),
   });
 
-  // Fetch real leaderboard data
+  // Fetch real leaderboard data immediately (not just when tab is active)
   const { data: leaderboardResponse, isLoading: leaderboardLoading, error: leaderboardError } = useQuery({
     queryKey: ['leaderboard', testId],
     queryFn: () => attemptsApi.leaderboard(token, testId),
-    enabled: activeTab === 'leaderboard',
   });
 
   // Extract leaderboard array from response
-  // API returns: { items: [{ rank, score, maxScore, user: { id, name } }] }
+  // API returns: { items: [{ rank, score, maxScore, user: { id/_id, name } }] }
   const leaderboardData = useMemo(() => {
     if (!leaderboardResponse?.items) return [];
     return leaderboardResponse.items.map(item => ({
@@ -84,7 +83,7 @@ export default function ReviewPage() {
       name: item.user?.name || 'Unknown',
       score: item.score,
       maxScore: item.maxScore,
-      userId: item.user?.id,
+      userId: item.user?.id || item.user?._id,
     }));
   }, [leaderboardResponse]);
 
@@ -136,12 +135,33 @@ export default function ReviewPage() {
 
   const test = data.test;
   const attempt = data.attempt;
-  const correctCount = attempt.answers.filter(a => a.isCorrect).length;
-  const totalQuestions = test.questions.length;
-
+  
+  // Debug logging to see what data we have
+  console.log('Attempt data:', attempt);
+  console.log('Answers:', attempt.answers);
+  
+  // Count correct answers by comparing selectedOptionId with correctOptionId
+  // Don't rely on isCorrect flag from backend as it may be unreliable
+  const totalQuestions = test.questions?.length || 0;
+  let correctCount = 0;
+  for (const q of test.questions || []) {
+    const a = answersByQ.get(q.id);
+    const c = correctByQ.get(q.id);
+    if (a?.selectedOptionId && c?.correctOptionId) {
+      if (a.selectedOptionId === c.correctOptionId) {
+        correctCount++;
+      }
+    }
+  }
+  const incorrectCount = totalQuestions - correctCount;
+  
   // Get time taken - try multiple possible field names from API
   const timeTakenSeconds = attempt.timeTakenSeconds || attempt.durationSeconds || attempt.timeTaken || 0;
-  const timeTakenMinutes = Math.max(0, Math.round(timeTakenSeconds / 60));
+  const timeTakenMinutes = Math.floor(timeTakenSeconds / 60);
+  const timeTakenRemainingSeconds = Math.round(timeTakenSeconds % 60);
+  const timeTakenDisplay = timeTakenMinutes > 0 
+    ? `${timeTakenMinutes}m ${timeTakenRemainingSeconds}s`
+    : `${timeTakenRemainingSeconds}s`;
 
   return (
     <div className="space-y-6">
@@ -184,7 +204,7 @@ export default function ReviewPage() {
               <XCircle className="w-5 h-5 text-red-600" />
             </div>
             <div>
-              <p className="text-lg font-bold text-navy-900">{totalQuestions - correctCount}</p>
+              <p className="text-lg font-bold text-navy-900">{incorrectCount}</p>
               <p className="text-xs text-gray-500">Incorrect</p>
             </div>
           </div>
@@ -193,7 +213,7 @@ export default function ReviewPage() {
               <Clock className="w-5 h-5 text-primary-light" />
             </div>
             <div>
-              <p className="text-lg font-bold text-navy-900">{timeTakenMinutes}m</p>
+              <p className="text-lg font-bold text-navy-900">{timeTakenDisplay}</p>
               <p className="text-xs text-gray-500">Time Taken</p>
             </div>
           </div>
@@ -241,7 +261,10 @@ export default function ReviewPage() {
             {test.questions.map((q, idx) => {
               const a = answersByQ.get(q.id);
               const c = correctByQ.get(q.id);
-              const isCorrect = a?.isCorrect;
+              // Check if answer is correct by comparing selected option with correct option
+              const isCorrect = a?.selectedOptionId && c?.correctOptionId 
+                ? a.selectedOptionId === c.correctOptionId 
+                : a?.isCorrect;
 
               return (
                 <motion.div
@@ -344,19 +367,28 @@ export default function ReviewPage() {
 
               {/* Podium for Top 3 */}
               <div className="flex items-end justify-center gap-4 mb-8">
-                {leaderboardData?.slice(0, 3).map((item, idx) => {
-                  const heights = ['h-24', 'h-32', 'h-20'];
-                  const colors = [
-                    'bg-gray-300 text-gray-700',
-                    'bg-amber-400 text-white',
-                    'bg-orange-400 text-white'
-                  ];
-                  const positions = ['2nd', '1st', '3rd'];
+                {/* Sort leaderboard data by rank to ensure correct podium order */}
+                {[...leaderboardData]?.slice(0, 3).sort((a, b) => a.rank - b.rank).map((item) => {
+                  const getHeight = (rank) => {
+                    if (rank === 1) return 'h-32';
+                    if (rank === 2) return 'h-24';
+                    return 'h-20';
+                  };
+                  const getColor = (rank) => {
+                    if (rank === 1) return 'bg-amber-400 text-white';
+                    if (rank === 2) return 'bg-gray-300 text-gray-700';
+                    return 'bg-orange-400 text-white';
+                  };
+                  const getPositionLabel = (rank) => {
+                    if (rank === 1) return '1st';
+                    if (rank === 2) return '2nd';
+                    return '3rd';
+                  };
 
                   return (
                     <div key={item.rank} className="flex flex-col items-center">
-                      <div className={`w-20 ${heights[idx]} ${colors[idx]} rounded-t-xl flex flex-col items-center justify-end pb-2 shadow-lg`}>
-                        <span className="text-2xl font-bold">{positions[idx]}</span>
+                      <div className={`w-20 ${getHeight(item.rank)} ${getColor(item.rank)} rounded-t-xl flex flex-col items-center justify-end pb-2 shadow-lg`}>
+                        <span className="text-2xl font-bold">{getPositionLabel(item.rank)}</span>
                         <span className="text-xs font-medium">{item.score} pts</span>
                       </div>
                       <div className="mt-2 text-center">
@@ -389,7 +421,7 @@ export default function ReviewPage() {
                       name={item.name}
                       score={item.score}
                       maxScore={item.maxScore}
-                      isCurrentUser={item.userId === user?.id}
+                      isCurrentUser={item.userId === user?.id || item.userId === user?._id}
                     />
                   ))
                 ) : (

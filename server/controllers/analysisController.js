@@ -3,34 +3,60 @@ import Test from '../models/Test.js';
 
 export async function userAnalysis(req, res, next) {
   try {
+    // Get all attempts for the user
     const attempts = await Attempt.find({ userId: req.user._id, submittedAt: { $ne: null } })
-      .sort({ submittedAt: 1 })
+      .sort({ submittedAt: -1 })
       .select('testId score maxScore submittedAt');
 
-    const testIds = attempts.map((a) => a.testId);
-    const tests = await Test.find({ _id: { $in: testIds } }).select('title');
-    const testTitleById = new Map(tests.map((t) => [t._id.toString(), t.title]));
+    // Get all available tests (active and ended)
+    const allTests = await Test.find({}).select('title status');
+    const totalTests = allTests.length;
 
-    const trend = attempts.map((a) => ({
-      label: testTitleById.get(a.testId.toString()) || 'Test',
-      score: a.score,
-      maxScore: a.maxScore,
-      accuracy: a.maxScore ? Math.round((a.score / a.maxScore) * 100) : 0,
-      submittedAt: a.submittedAt,
-    }));
+    const testIds = attempts.map((a) => a.testId.toString());
+    const testTitleById = new Map(allTests.map((t) => [t._id.toString(), t.title]));
 
-    const total = attempts.length;
+    // Get leaderboard for each test to determine rank
+    const attemptsWithRank = await Promise.all(
+      attempts.map(async (attempt) => {
+        // Get all attempts for this test sorted by score desc
+        const testAttempts = await Attempt.find({ testId: attempt.testId, submittedAt: { $ne: null } })
+          .sort({ score: -1, submittedAt: 1 })
+          .select('userId score');
+
+        // Find rank (1-indexed)
+        const rank = testAttempts.findIndex(a => a.userId.toString() === req.user._id.toString()) + 1;
+
+        return {
+          testId: attempt.testId,
+          label: testTitleById.get(attempt.testId.toString()) || 'Test',
+          score: attempt.score,
+          maxScore: attempt.maxScore,
+          accuracy: attempt.maxScore ? Math.round((attempt.score / attempt.maxScore) * 100) : 0,
+          submittedAt: attempt.submittedAt,
+          rank: rank || null,
+        };
+      })
+    );
+
+    const attemptedCount = attempts.length;
+    const notAttemptedCount = totalTests - attemptedCount;
     const avgAccuracy =
-      total === 0
+      attemptedCount === 0
         ? 0
-        : Math.round(trend.reduce((acc, t) => acc + t.accuracy, 0) / total);
+        : Math.round(attemptsWithRank.reduce((acc, t) => acc + t.accuracy, 0) / attemptedCount);
+
+    // Trend in chronological order (oldest first)
+    const trend = [...attemptsWithRank].reverse();
 
     res.json({
       stats: {
-        attemptedCount: total,
+        totalTests,
+        attemptedCount,
+        notAttemptedCount,
         avgAccuracy,
       },
       trend,
+      attempts: attemptsWithRank,
     });
   } catch (e) {
     next(e);

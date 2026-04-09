@@ -1,12 +1,14 @@
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { GraduationCap } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext.jsx';
 
 export default function PublicNavbar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthed } = useAuth();
+  const isAuthPage = location.pathname === '/auth';
 
   return (
     <motion.header
@@ -46,7 +48,7 @@ export default function PublicNavbar() {
             >
               Dashboard
             </button>
-          ) : (
+          ) : isAuthPage ? null : (
             <>
               <button
                 onClick={() => navigate('/auth')}

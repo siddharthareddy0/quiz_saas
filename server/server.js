@@ -2,8 +2,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import morgan from 'morgan';
+import passport from 'passport';
 
 import { connectDb } from './utils/connectDb.js';
+import { setupGooglePassport } from './utils/passportGoogle.js';
 import authRoutes from './routes/authRoutes.js';
 import testRoutes from './routes/testRoutes.js';
 import attemptRoutes from './routes/attemptRoutes.js';
@@ -22,6 +24,8 @@ import examSessionRoutes from './routes/examSessionRoutes.js';
 
 dotenv.config();
 
+setupGooglePassport();
+
 const app = express();
 
 function getAllowedOrigins() {
@@ -36,17 +40,20 @@ function getAllowedOrigins() {
 }
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      const allowed = getAllowedOrigins();
-      if (!origin) return callback(null, true);
-      if (allowed.includes(origin)) return callback(null, true);
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-  })
+  cors(
+  //   {
+  //   origin: (origin, callback) => {
+  //     const allowed = getAllowedOrigins();
+  //     if (!origin) return callback(null, true);
+  //     if (allowed.includes(origin)) return callback(null, true);
+  //     return callback(new Error('Not allowed by CORS'));
+  //   },
+  //   credentials: true,
+  // }
+)
 );
 app.use(express.json({ limit: '2mb' }));
+app.use(passport.initialize());
 app.use(morgan('dev'));
 
 app.get('/health', (req, res) => {

@@ -7,6 +7,8 @@ import ProtectedRoute from './components/routing/ProtectedRoute.jsx';
 
 import LandingPage from './pages/LandingPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import InstructionsPage from './pages/InstructionsPage.jsx';
 import SecurityGatePage from './pages/SecurityGatePage.jsx';
@@ -56,6 +58,22 @@ export default function App() {
             element={
               <Page>
                 <AuthPage />
+              </Page>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <Page>
+                <ForgotPasswordPage />
+              </Page>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <Page>
+                <ResetPasswordPage />
               </Page>
             }
           />

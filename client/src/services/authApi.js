@@ -10,6 +10,12 @@ export const authApi = {
       body: { name, email, password },
     });
   },
+  async forgotPassword(email) {
+    return apiRequest('/api/auth/forgot-password', { method: 'POST', body: { email } });
+  },
+  async resetPassword({ email, token, password }) {
+    return apiRequest('/api/auth/reset-password', { method: 'POST', body: { email, token, password } });
+  },
   async me(token) {
     return apiRequest('/api/auth/me', { token });
   },
